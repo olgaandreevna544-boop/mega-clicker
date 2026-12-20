@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мегакликер</title>
+<style>
+  :root {
+    --bg1: #0f0c29;
+    --bg2: #1b1440;
+    --card: rgba(255, 255, 255, 0.06);
+    --line: rgba(255, 255, 255, 0.12);
+    --text: #f2f0ff;
+    --muted: #a49fc9;
+    --accent: #ffb300;
+    --accent2: #ff5e3a;
+    --cyan: #4de2ff;
+    --green: #5dff9b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 800px at 15% -10%, #3a1d7a 0%, transparent 55%),
+                radial-gradient(900px 700px at 110% 110%, #0f3d5c 0%, transparent 55%),
+                linear-gradient(160deg, var(--bg1), var(--bg2));
+    min-height: 100%;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+  [hidden] { display: none !important; }
+
+  /* ---------- Join screen ---------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    background: radial-gradient(800px 500px at 50% 30%, rgba(80, 40, 160, 0.55), transparent 70%), rgba(8, 6, 24, 0.88);
+    backdrop-filter: blur(6px);
+  }
+  .join-card {
+    width: min(420px, 100%);
+    padding: 34px 28px 28px;
+    text-align: center;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    display: flex; flex-direction: column; gap: 14px; align-items: center;
+  }
+  .join-logo {
+    width: 82px; height: 82px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 42px;
+    background: radial-gradient(circle at 35% 30%, #ffe066, var(--accent) 45%, var(--accent2));
+    box-shadow: 0 0 40px rgba(255, 179, 0, 0.55), inset 0 -6px 14px rgba(0, 0, 0, 0.25);
+    animation: bob 2.2s ease-in-out infinite;
+  }
+  .join-card h1 { font-size: 30px; letter-spacing: 2px; }
+  .join-card p { color: var(--muted); font-size: 15px; line-height: 1.45; }
+  .join-card input {
+    width: 100%; padding: 14px 16px; font-size: 16px; color: var(--text);
+    background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 14px;
+    outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .join-card input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 179, 0, 0.2); }
+  .join-card button {
+    width: 100%; padding: 15px; font-size: 17px; font-weight: 700; color: #2a1400;
+    background: linear-gradient(135deg, #ffd54a, var(--accent) 55%, var(--accent2));
+    border: 0; border-radius: 14px; cursor: pointer;
+    box-shadow: 0 10px 28px rgba(255, 140, 0, 0.35);
+    transition: transform .12s, filter .12s;
+  }
+  .join-card button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .join-card button:active { transform: scale(0.98); }
+  .join-card small { color: #ff8f8f; min-height: 16px; }
+
+  /* ---------- App layout ---------- */
+  #app { max-width: 1080px; margin: 0 auto; padding: 18px 18px 40px; }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 22px;
+  }
+  .brand { font-weight: 800; letter-spacing: 1.5px; font-size: 20px; white-space: nowrap; }
+  .brand span { color: var(--accent); }
+  .team {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 8px 16px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line);
+  }
+  .team span { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+  .team b { font-size: 22px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .online {
+    display: flex; align-items: center; gap: 8px;
+    color: var(--muted); font-size: 14px;
+    padding: 8px 14px; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  }
+  .online i { width: 9px; height: 9px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); animation: pulse 1.6s infinite; }
+
+  main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 18px; align-items: start; }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+
+  /* ---------- Arena ---------- */
+  .arena {
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; gap: 18px;
+    padding: 26px 20px 22px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+    min-height: 460px;
+    user-select: none;
+  }
+  .combo {
+    position: absolute; top: 16px; left: 16px;
+    padding: 6px 12px; border-radius: 999px; font-weight: 800; font-size: 14px;
+    background: rgba(255, 94, 58, 0.16); color: #ffb199; border: 1px solid rgba(255, 94, 58, 0.35);
+    opacity: 0; transform: scale(0.9); transition: opacity .15s, transform .15s;
+  }
+  .combo.on { opacity: 1; transform: scale(1); }
+  .click-btn {
+    position: relative;
+    margin-top: 14px;
+    width: min(260px, 68vw); height: min(260px, 68vw);
+    border-radius: 50%;
+    border: 0; cursor: pointer;
+    color: #2a1400;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: radial-gradient(circle at 35% 28%, #fff3b0 0%, #ffd23f 28%, var(--accent) 55%, var(--accent2) 100%);
+    box-shadow: 0 18px 50px rgba(255, 120, 0, 0.45),
+                0 0 0 10px rgba(255, 179, 0, 0.08),
+                0 0 0 22px rgba(255, 179, 0, 0.04),
+                inset 0 -12px 26px rgba(120, 40, 0, 0.35),
+                inset 0 10px 20px rgba(255, 255, 255, 0.45);
+    transition: transform .07s ease, box-shadow .15s;
+    touch-action: manipulation;
+  }
+  .click-btn:hover { box-shadow: 0 22px 60px rgba(255, 120, 0, 0.6), 0 0 0 12px rgba(255, 179, 0, 0.1), 0 0 0 26px rgba(255, 179, 0, 0.05), inset 0 -12px 26px rgba(120, 40, 0, 0.35), inset 0 10px 20px rgba(255, 255, 255, 0.45); }
+  .click-btn:active, .click-btn.hit { transform: scale(0.93); }
+  .btn-icon { font-size: 72px; line-height: 1; filter: drop-shadow(0 4px 6px rgba(120, 40, 0, 0.4)); pointer-events: none; }
+  .btn-label { font-weight: 900; font-size: 26px; letter-spacing: 4px; pointer-events: none; }
+
+  .float {
+    position: absolute; pointer-events: none; z-index: 5;
+    font-weight: 900; font-size: 24px; color: #ffe066;
+    text-shadow: 0 2px 10px rgba(255, 140, 0, 0.7);
+    animation: floatUp .85s cubic-bezier(.2,.7,.3,1) forwards;
+  }
+  .spark {
+    position: absolute; pointer-events: none; z-index: 4;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #ffe066; box-shadow: 0 0 10px #ffb300;
+    animation: spark .55s ease-out forwards;
+  }
+  .me { display: flex; gap: 26px; margin-top: auto; padding-top: 10px; }
+  .me > div { text-align: center; }
+  .me span { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 2px; }
+  .me b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .me > div:first-child b { color: var(--cyan); }
+
+  /* ---------- Side cards ---------- */
+  aside { display: flex; flex-direction: column; gap: 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+    padding: 18px 18px 16px;
+  }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.6px; color: var(--muted); margin-bottom: 12px; font-weight: 700; }
+  .buy {
+    width: 100%; display: flex; align-items: center; gap: 14px; text-align: left;
+    padding: 14px; border-radius: 16px; cursor: pointer; color: var(--text);
+    background: linear-gradient(135deg, rgba(77, 226, 255, 0.14), rgba(120, 80, 255, 0.14));
+    border: 1px solid rgba(77, 226, 255, 0.35);
+    transition: transform .1s, filter .15s, opacity .15s;
+  }
+  .buy:hover { filter: brightness(1.12); }
+  .buy:active { transform: scale(0.98); }
+  .buy.disabled { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.5); }
+  .buy-icon { font-size: 32px; }
+  .buy-info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .buy-info b { font-size: 17px; }
+  .buy-info small { color: var(--muted); font-size: 13px; }
+  .buy-cost { font-weight: 800; font-size: 17px; color: var(--accent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .hint { color: var(--muted); font-size: 13px; margin-top: 10px; line-height: 1.4; }
+  .hint b { color: var(--text); }
+
+  .board { min-height: 120px; }
+  #board { list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 330px; overflow-y: auto; }
+  #board li {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.035);
+    font-size: 15px; animation: appear .25s ease;
+  }
+  #board li.mine { background: rgba(77, 226, 255, 0.12); border: 1px solid rgba(77, 226, 255, 0.3); }
+  .rank { width: 24px; text-align: center; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+  #board li:nth-child(1) .rank { color: #ffd23f; }
+  #board li:nth-child(2) .rank { color: #cfd6e6; }
+  #board li:nth-child(3) .rank { color: #e0945a; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #5a5680; flex: none; }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .pname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pname em { font-style: normal; color: var(--muted); font-size: 12px; margin-left: 6px; }
+  .pscore { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--cyan); }
+  .empty { color: var(--muted); font-size: 14px; }
+
+  .conn {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    padding: 8px 16px; border-radius: 999px; font-size: 13px;
+    background: rgba(120, 30, 30, 0.9); border: 1px solid rgba(255, 120, 120, 0.4); color: #ffd0d0;
+    display: none; z-index: 40;
+  }
+  .conn.show { display: block; }
+
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes appear { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(0.8); }
+    100% { opacity: 0; transform: translate(-50%, -140px) scale(1.25); }
+  }
+  @keyframes spark {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); }
+  }
+</style>
+</head>
+<body>
+
+<div id="join" class="overlay">
+  <form id="joinForm" class="join-card" autocomplete="off">
+    <div class="join-logo">⚡</div>
+    <h1>МЕГАКЛИКЕР</h1>
+    <p>Кликай вместе со всеми. Общая казна растёт, а автокликеры приносят очки, пока ты отдыхаешь.</p>
+    <input id="nameInput" maxlength="20" placeholder="Твоё имя" required>
+    <button type="submit">Войти в игру</button>
+    <small id="joinErr"></small>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="brand"><span>⚡</span> МЕГАКЛИКЕР</div>
+    <div class="team"><span>Общая казна</span><b id="total">0</b></div>
+    <div class="online"><i></i><span id="online">0</span>&nbsp;онлайн</div>
+  </header>
+
+  <main>
+    <section class="arena" id="arena">
+      <div class="combo" id="combo">x1 комбо</div>
+      <button id="clickBtn" class="click-btn" type="button" aria-label="Кликнуть">
+        <span class="btn-icon">⚡</span>
+        <span class="btn-label">КЛИК</span>
+      </button>
+      <div class="me">
+        <div><span>Твои очки</span><b id="myScore">0</b></div>
+        <div><span>В секунду</span><b id="myIncome">0</b></div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card shop">
+        <h2>Магазин</h2>
+        <button id="buyBtn" class="buy" type="button">
+          <span class="buy-icon">🤖</span>
+          <span class="buy-info"><b>Автокликер</b><small id="buyDesc">+1 очко в секунду</small></span>
+          <span class="buy-cost" id="buyCost">15</span>
+        </button>
+        <p class="hint">Твоих автокликеров: <b id="myLevel">0</b>. Каждый следующий стоит дороже.</p>
+      </div>
+
+      <div class="card board">
+        <h2>Лидеры</h2>
+        <ol id="board"></ol>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<div id="conn" class="conn">Нет связи с сервером. Переподключаюсь…</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => Math.floor(n).toLocaleString('ru-RU');
+  const autoCost = (level) => Math.round(15 * Math.pow(1.35, level));
+
+  let me = null;
+  try { me = JSON.parse(localStorage.getItem('clicker-me') || 'null'); } catch {}
+  if (me && (!me.id || !me.name)) me = null;
+
+  let state = { players: [], total: 0, online: 0 };
+  let combo = 1;
+  let lastClickAt = 0;
+  let comboTimer = null;
+
+  // ---------- Join ----------
+  const joinOverlay = $('join');
+  const joinForm = $('joinForm');
+  const nameInput = $('nameInput');
+
+  function makeId() {
+    try {
+      if (window.crypto && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+      const bytes = new Uint8Array(16);
+      if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(bytes);
+      else for (let i = 0; i < 16; i++) bytes[i] = Math.floor(Math.random() * 256);
+      const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+      return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
+    } catch {
+      return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    }
+  }
+
+  function enterGame(player) {
+    me = player;
+    try { localStorage.setItem('clicker-me', JSON.stringify(me)); } catch {}
+    joinOverlay.hidden = true;
+    $('app').hidden = false;
+  }
+
+  joinForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const id = (me && me.id) || makeId();
+    $('joinErr').textContent = '';
+    try {
+      const r = await fetch('/api/join', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, name }),
+      });
+      const data = await r.json();
+      if (!data.ok) throw new Error(data.error || 'Ошибка');
+      enterGame({ id, name });
+      render();
+    } catch {
+      $('joinErr').textContent = 'Сервер не отвечает. Попробуй ещё раз.';
+    }
+  });
+
+  if (me) {
+    nameInput.value = me.name;
+    enterGame(me);
+    fetch('/api/join', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(me),
+    }).catch(() => {});
+  }
+
+  // ---------- Live state (SSE) ----------
+  const conn = $('conn');
+  function connect() {
+    const es = new EventSource('/events');
+    es.onmessage = (e) => {
+      conn.classList.remove('show');
+      try { state = JSON.parse(e.data); } catch { return; }
+      render();
+    };
+    es.onerror = () => { conn.classList.add('show'); };
+  }
+  connect();
+
+  // ---------- Render ----------
+  function myData() {
+    if (!me) return null;
+    return state.players.find((p) => p.id === me.id) || null;
+  }
+
+  function render() {
+    $('total').textContent = fmt(state.total);
+    $('online').textContent = state.online;
+
+    const mine = myData();
+    const myScore = mine ? mine.score : 0;
+    const myLevel = mine ? mine.level : 0;
+    $('myScore').textContent = fmt(myScore);
+    $('myIncome').textContent = fmt(mine ? mine.income : 0);
+    $('myLevel').textContent = myLevel;
+
+    const cost = autoCost(myLevel);
+    $('buyCost').textContent = fmt(cost);
+    $('buyDesc').textContent = '+1 очко в секунду за каждый уровень';
+    $('buyBtn').classList.toggle('disabled', myScore < cost);
+
+    const board = $('board');
+    board.innerHTML = '';
+    if (state.players.length === 0) {
+      board.innerHTML = '<li class="empty">Пока никого. Будь первым!</li>';
+    }
+    state.players.slice(0, 20).forEach((p, i) => {
+      const li = document.createElement('li');
+      if (me && p.id === me.id) li.className = 'mine';
+      const rank = document.createElement('span');
+      rank.className = 'rank';
+      rank.textContent = i + 1;
+      const dot = document.createElement('span');
+      dot.className = 'dot' + (p.online ? ' on' : '');
+      const name = document.createElement('span');
+      name.className = 'pname';
+      name.textContent = p.name + (me && p.id === me.id ? ' (ты)' : '');
+      if (p.income > 0) {
+        const em = document.createElement('em');
+        em.textContent = '+' + p.income + '/с';
+        name.appendChild(em);
+      }
+      const score = document.createElement('span');
+      score.className = 'pscore';
+      score.textContent = fmt(p.score);
+      li.append(rank, dot, name, score);
+      if (me && p.id === me.id) li.classList.add('mine');
+      board.appendChild(li);
+    });
+  }
+
+  // ---------- Clicking ----------
+  const arena = $('arena');
+  const clickBtn = $('clickBtn');
+  const comboEl = $('combo');
+
+  function showCombo() {
+    if (combo > 1) {
+      comboEl.textContent = 'x' + combo + ' комбо 🔥';
+      comboEl.classList.add('on');
+    } else {
+      comboEl.classList.remove('on');
+    }
+  }
+
+  function spawnFx(x, y, amount) {
+    const rect = arena.getBoundingClientRect();
+    const size = arena.querySelector('.float');
+    const f = document.createElement('span');
+    f.className = 'float';
+    f.textContent = '+' + amount;
+    f.style.left = (x - rect.left) + 'px';
+    f.style.top = (y - rect.top) + 'px';
+    arena.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+
+    for (let i = 0; i < 5; i++) {
+      const s = document.createElement('span');
+      s.className = 'spark';
+      const a = Math.random() * Math.PI * 2;
+      const d = 30 + Math.random() * 45;
+      s.style.left = (x - rect.left) + 'px';
+      s.style.top = (y - rect.top) + 'px';
+      s.style.setProperty('--dx', Math.cos(a) * d + 'px');
+      s.style.setProperty('--dy', Math.sin(a) * d + 'px');
+      arena.appendChild(s);
+      setTimeout(() => s.remove(), 600);
+    }
+    void size;
+  }
+
+  function doClick(x, y) {
+    if (!me) return;
+    const now = Date.now();
+    combo = now - lastClickAt < 900 ? Math.min(combo + 1, 10) : 1;
+    lastClickAt = now;
+    showCombo();
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => {
+      combo = 1;
+      showCombo();
+    }, 950);
+
+    const points = combo;
+    spawnFx(x, y, points);
+
+    clickBtn.classList.add('hit');
+    setTimeout(() => clickBtn.classList.remove('hit'), 70);
+
+    // Optimistic update so the score feels instant.
+    const mine = myData();
+    if (mine) mine.score += points;
+    state.total += points;
+    render();
+
+    fetch('/api/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: me.id, combo: points }),
+    }).catch(() => {});
+  }
+
+  clickBtn.addEventListener('pointerdown', (e) => {
+    doClick(e.clientX, e.clientY);
+  });
+  clickBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const r = clickBtn.getBoundingClientRect();
+      doClick(r.left + r.width / 2, r.top + r.height / 2);
+    }
+  });
+
+  // ---------- Shop ----------
+  $('buyBtn').addEventListener('click', async () => {
+    if (!me) return;
+    const mine = myData();
+    const level = mine ? mine.level : 0;
+    const cost = autoCost(level);
+    if (!mine || mine.score < cost) {
+      $('buyBtn').animate(
+        [{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }],
+        { duration: 220 }
+      );
+      return;
+    }
+    try {
+      const r = await fetch('/api/buy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: me.id }),
+      });
+      const data = await r.json();
+      if (!data.ok) return;
+      mine.score -= cost;
+      mine.level += 1;
+      render();
+    } catch {}
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

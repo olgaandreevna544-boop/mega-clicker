@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мегакликер — нет связи</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: #f2f0ff;
+    background: radial-gradient(900px 600px at 50% 0%, #3a1d7a 0%, transparent 60%),
+                linear-gradient(160deg, #0f0c29, #1b1440);
+    display: flex; align-items: center; justify-content: center;
+    padding: 22px;
+  }
+  .card {
+    width: min(420px, 100%);
+    padding: 30px 24px 24px;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 24px;
+    display: flex; flex-direction: column; gap: 14px; align-items: center;
+  }
+  .logo {
+    width: 78px; height: 78px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 40px;
+    background: radial-gradient(circle at 35% 30%, #ffe066, #ffb300 45%, #ff5e3a);
+    box-shadow: 0 0 36px rgba(255, 179, 0, 0.5);
+  }
+  h1 { font-size: 24px; letter-spacing: 1.5px; }
+  p { color: #a49fc9; font-size: 15px; line-height: 1.45; }
+  input {
+    width: 100%; padding: 14px 16px; font-size: 16px; color: #f2f0ff;
+    background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 14px; outline: none;
+  }
+  input:focus { border-color: #ffb300; }
+  button {
+    width: 100%; padding: 15px; font-size: 17px; font-weight: 700; color: #2a1400;
+    background: linear-gradient(135deg, #ffd54a, #ffb300 55%, #ff5e3a);
+    border: 0; border-radius: 14px; cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+  small { color: #a49fc9; font-size: 13px; line-height: 1.4; }
+</style>
+</head>
+<body>
+  <form class="card" id="form">
+    <div class="logo">⚡</div>
+    <h1>МЕГАКЛИКЕР</h1>
+    <p id="reason">Нет связи с игровым сервером.</p>
+    <p>Включи точку доступа на компьютере и подключи телефон к Wi‑Fi <b>MegaClicker</b>. Потом нажми «Подключиться».</p>
+    <input id="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.137.1/">
+    <button type="submit">Подключиться</button>
+    <small>Если сервер игры на другом адресе, впиши его сюда.</small>
+  </form>
+<script>
+  const input = document.getElementById('url');
+  const params = new URLSearchParams(location.search);
+  let saved = params.get('server') || 'http://192.168.137.1/';
+  try {
+    if (window.Android && window.Android.getServer) saved = window.Android.getServer();
+  } catch {}
+  input.value = saved;
+
+  function normalize(u) {
+    u = (u || '').trim();
+    if (!u) return 'http://192.168.137.1/';
+    if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
+    if (!u.endsWith('/')) u += '/';
+    return u;
+  }
+
+  document.getElementById('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = normalize(input.value);
+    input.value = url;
+    if (window.Android && window.Android.setServer) {
+      window.Android.setServer(url);
+    } else {
+      location.href = url;
+    }
+  });
+</script>
+</body>
+</html>

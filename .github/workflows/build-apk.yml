@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        run: |
+          set -euo pipefail
+          cd android
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BT="$SDK/build-tools/36.0.0"
+          if [ ! -x "$BT/aapt2" ]; then
+            BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -n 1)"
+          fi
+          PLATFORM="$SDK/platforms/android-37.0/android.jar"
+          if [ ! -f "$PLATFORM" ]; then
+            PLATFORM="$(ls -d "$SDK"/platforms/android-*/android.jar | sort -V | tail -n 1)"
+          fi
+          echo "build-tools: $BT"
+          echo "platform: $PLATFORM"
+          rm -rf build
+          mkdir -p build/classes build/dex
+          "$BT/aapt2" compile --dir res -o build/res.zip
+          "$BT/aapt2" link -o build/base.apk --manifest AndroidManifest.xml -I "$PLATFORM" --min-sdk-version 26 --target-sdk-version 36 --version-code 1 --version-name 1.0 -A assets build/res.zip
+          javac -encoding UTF-8 --release 11 -classpath "$PLATFORM" -d build/classes $(find src -name '*.java')
+          java -cp "$BT/lib/d8.jar" com.android.tools.r8.D8 --lib "$PLATFORM" --min-api 26 --output build/dex $(find build/classes -name '*.class')
+          jar --update --file build/base.apk -C build/dex classes.dex
+          "$BT/zipalign" -f 4 build/base.apk build/aligned.apk
+          keytool -genkeypair -keystore megaclicker.keystore -alias megaclicker -keyalg RSA -keysize 2048 -validity 10000 -storepass megaclicker2026 -keypass megaclicker2026 -dname "CN=MegaClicker, OU=MegaClicker, O=MegaClicker, C=RU"
+          "$BT/apksigner" sign --ks megaclicker.keystore --ks-key-alias megaclicker --ks-pass pass:megaclicker2026 --key-pass pass:megaclicker2026 --out build/MegaClicker-1.0.apk build/aligned.apk
+          "$BT/apksigner" verify --print-certs build/MegaClicker-1.0.apk
+          ls -l build/MegaClicker-1.0.apk
+
+      - name: Upload to release v1.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0 android/build/MegaClicker-1.0.apk --clobber --repo "${{ github.repository }}"
